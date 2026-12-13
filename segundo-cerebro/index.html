@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Segundo Cerebro</title>
-<meta name="claude:search" content="Visualización 3D de partículas para celular que se transforma entre una red de nodos, un cerebro arcoíris, galaxias conectadas y un cuadrado. Se gira, se hace zoom y se atraen partículas con gestos táctiles, y hay un cuadrado editable en el centro con esquinas y lados arrastrables. Fondo oscuro con brillo neón, estilo grafo de segundo cerebro.">
+<meta name="claude:search" content="Visualización 3D de partículas para celular que se transforma entre una red de nodos, un cerebro arcoíris, galaxias conectadas y un cuadrado. Se gira, se hace zoom y se atraen partículas con gestos táctiles o con las manos frente a la cámara, y hay un cuadrado editable en el centro con esquinas y lados arrastrables. Fondo oscuro con brillo neón, estilo grafo de segundo cerebro.">
 
 <style>
   :root {
@@ -113,6 +113,42 @@
     width: 100%; height: 46px; border: 0; border-radius: 14px; font: 700 15px/1 inherit; font-family: inherit; color: #03040b;
     background: linear-gradient(135deg, var(--neon), var(--neon2));
   }
+  .card { max-height: calc(100vh - 48px); overflow-y: auto; }
+  .card h2 { font-size: 13px; font-weight: 600; color: var(--neon); margin: 4px 0 10px; }
+  .chip.on { color: #03040b; border-color: transparent; background: linear-gradient(135deg, var(--neon), var(--neon2)); }
+  .chip.busy svg { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- Cámara / manos ---------- */
+  #cam {
+    position: fixed; z-index: 4; left: 12px; top: calc(var(--safe-t) + 62px);
+    width: 96px; border-radius: 14px; overflow: hidden; display: none;
+    border: 1px solid var(--edge); background: #000; box-shadow: 0 8px 30px rgba(0, 0, 0, .45);
+  }
+  #cam.show { display: block; }
+  #cam video, #cam canvas { display: block; width: 100%; height: 100%; transform: scaleX(-1); object-fit: cover; }
+  #cam canvas { position: absolute; inset: 0; }
+  #cam .gest {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 6px; font-size: 11px; font-weight: 600;
+    background: linear-gradient(transparent, rgba(0, 0, 0, .75)); text-align: center; white-space: nowrap;
+  }
+  .hand {
+    position: fixed; z-index: 4; left: 0; top: 0; width: 38px; height: 38px; margin: -19px 0 0 -19px;
+    border-radius: 50%; border: 2px solid var(--neon); pointer-events: none; display: none;
+    box-shadow: 0 0 16px var(--neon), inset 0 0 10px rgba(94, 242, 255, .5);
+    transition: width .15s, height .15s, margin .15s, background .15s, border-color .15s;
+  }
+  .hand.show { display: block; }
+  .hand.pinch { width: 20px; height: 20px; margin: -10px 0 0 -10px; background: var(--neon); }
+  .hand.fist { border-color: #ff5fd2; box-shadow: 0 0 22px #ff5fd2; background: rgba(255, 95, 210, .35); }
+  .hand.open { width: 70px; height: 70px; margin: -35px 0 0 -35px; opacity: .55; }
+  .hand.grab { border-color: #fff; background: #fff; }
+  .msg {
+    position: fixed; z-index: 9; left: 50%; bottom: calc(var(--safe-b) + 80px); transform: translateX(-50%);
+    width: min(360px, calc(100vw - 32px)); padding: 12px 14px; border-radius: 14px; font-size: 14px; line-height: 1.4;
+    background: rgba(14, 18, 36, .92); border: 1px solid var(--edge); display: none;
+  }
+  .msg.show { display: block; }
   .nogl { position: fixed; inset: 0; display: grid; place-items: center; padding: 30px; text-align: center; color: var(--muted); }
 </style>
 </head>
@@ -135,6 +171,9 @@
 
 <header class="top">
   <div class="brand"><span class="dot"></span>SEGUNDO CEREBRO</div>
+  <button class="chip" id="camBtn" aria-label="Controlar con la cámara">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>
+  </button>
   <button class="chip" id="sqMode" aria-label="Modo del cuadrado">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="1"/></svg>
     <span>Editar</span>
@@ -154,6 +193,11 @@
 
 <div id="toast"></div>
 
+<div id="cam"><video id="camVideo" playsinline muted></video><canvas id="camDraw"></canvas><div class="gest" id="camGest">—</div></div>
+<div class="hand" id="hand0"></div>
+<div class="hand" id="hand1"></div>
+<div class="msg" id="msg"></div>
+
 <div class="hint" id="hint">
   <div class="card">
     <h1>Segundo Cerebro</h1>
@@ -165,6 +209,15 @@
       <li><i>✊</i><span><b>Mantené apretado</b> para atraer partículas</span></li>
       <li><i>✌️</i><span><b>Doble toque</b> para cambiar de forma</span></li>
       <li><i>⬜</i><span>En el <b>cuadrado</b>: mové las esquinas (●) o los lados (▬)</span></li>
+    </ul>
+    <h2>Con la cámara (botón 📷 de arriba)</h2>
+    <ul>
+      <li><i>🤏</i><span><b>Pellizcá y mové</b> la mano para girarlo</span></li>
+      <li><i>🙌</i><span><b>Pellizcá con las dos manos</b>: separalas para zoom, giralas para rotar</span></li>
+      <li><i>✊</i><span><b>Puño</b>: atrae las partículas</span></li>
+      <li><i>🖐️</i><span><b>Mano abierta</b>: las empuja</span></li>
+      <li><i>✌️</i><span><b>Dedos en V</b> un momento: cambia de forma</span></li>
+      <li><i>⬜</i><span><b>Pellizcá sobre una esquina o lado</b> del cuadrado para moverlo</span></li>
     </ul>
     <button id="start">Empezar</button>
   </div>
@@ -551,6 +604,8 @@
      Gestos táctiles sobre la escena
      ========================================================= */
   const pointers = new Map();
+  let handFields = [], handBusy = false;
+  const handRot = { x: 0, y: 0, z: 0 };
   let pinch = null, longTimer = 0, attract = null, lastTap = null, gestureMulti = false;
 
   canvas.addEventListener('pointerdown', e => {
@@ -673,6 +728,7 @@
         const a = p[h.idx], b = p[(h.idx + 1) % 4];
         x = (a[0] + b[0]) / 2; y = (a[1] + b[1]) / 2; rot = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
       } else[x, y] = ctr;
+      h.x = x; h.y = y;
       h.g.setAttribute('transform', `translate(${x},${y}) rotate(${rot})`);
     });
   }
@@ -682,16 +738,28 @@
     ev.preventDefault(); ev.stopPropagation();
     h.g.setPointerCapture(ev.pointerId);
     drag = { h, id: ev.pointerId, x: ev.clientX, y: ev.clientY };
-    h.g.classList.add('dragging'); svg.classList.add('editing');
-    const act = h.type === 'corner' ? [h.idx, (h.idx + 3) % 4] : h.type === 'side' ? [h.idx] : [0, 1, 2, 3];
+    dragVisual(h, true);
+  }
+  function dragVisual(h, on) {
+    h.g.classList.toggle('dragging', on); svg.classList.toggle('editing', on);
+    const act = !on ? [] : h.type === 'corner' ? [h.idx, (h.idx + 3) % 4] : h.type === 'side' ? [h.idx] : [0, 1, 2, 3];
     sides.forEach((s, i) => s.classList.toggle('active', act.includes(i)));
-    navigator.vibrate && navigator.vibrate(5);
+    if (on) navigator.vibrate && navigator.vibrate(5);
+    else try { localStorage.setItem('sc_square', JSON.stringify(sq)); } catch (_) {}
+  }
+  const squareEditable = () => !svg.classList.contains('locked') && !svg.classList.contains('hidden');
+  function nearestHandle(x, y, maxDist) {
+    let best = null, bd = maxDist;
+    handles.forEach(h => { const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; best = h; } });
+    return best;
   }
   svg.addEventListener('pointermove', ev => {
     if (!drag || ev.pointerId !== drag.id) return;
-    const m = M(), dx = (ev.clientX - drag.x) / m, dy = (ev.clientY - drag.y) / m;
+    moveHandle(drag.h, ev.clientX - drag.x, ev.clientY - drag.y);
     drag.x = ev.clientX; drag.y = ev.clientY;
-    const { h } = drag;
+  });
+  function moveHandle(h, dxPx, dyPx) {
+    const m = M(), dx = dxPx / m, dy = dyPx / m;
     const idx = h.type === 'corner' ? [h.idx] : h.type === 'side' ? [h.idx, (h.idx + 1) % 4] : [0, 1, 2, 3];
     // límites: que no se salga de la pantalla
     const lx = (W / 2 - 12) / m, ly = (H / 2 - 12) / m;
@@ -699,13 +767,11 @@
     idx.forEach(i => { ddx = clamp(sq[i][0] + ddx, -lx, lx) - sq[i][0]; ddy = clamp(sq[i][1] + ddy, -ly, ly) - sq[i][1]; });
     idx.forEach(i => { sq[i][0] += ddx; sq[i][1] += ddy; });
     renderSquare();
-  });
+  }
   function endDrag(ev) {
     if (!drag || ev.pointerId !== drag.id) return;
-    drag.h.g.classList.remove('dragging'); svg.classList.remove('editing');
-    sides.forEach(s => s.classList.remove('active'));
+    dragVisual(drag.h, false);
     drag = null;
-    try { localStorage.setItem('sc_square', JSON.stringify(sq)); } catch (_) {}
   }
   svg.addEventListener('pointerup', endDrag);
   svg.addEventListener('pointercancel', endDrag);
@@ -753,6 +819,206 @@
   }
 
   /* =========================================================
+     Control con la cámara (detector de manos MediaPipe)
+     ========================================================= */
+  const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3';
+  const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+  const camBtn = document.getElementById('camBtn'), camBox = document.getElementById('cam');
+  const video = document.getElementById('camVideo'), camDraw = document.getElementById('camDraw'), camCtx = camDraw.getContext('2d');
+  const camGest = document.getElementById('camGest'), msgEl = document.getElementById('msg');
+  const cursors = [document.getElementById('hand0'), document.getElementById('hand1')];
+  const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12],
+    [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
+  let landmarker = null, stream = null, camOn = false, camLoading = false, lastVT = -1, two = null, msgT;
+  const hs = new Map(); // estado de cada mano detectada
+
+  function message(html, ms = 6000) {
+    msgEl.innerHTML = html; msgEl.classList.add('show'); clearTimeout(msgT);
+    if (ms) msgT = setTimeout(() => msgEl.classList.remove('show'), ms);
+  }
+  msgEl.addEventListener('click', () => msgEl.classList.remove('show'));
+
+  async function startCamera() {
+    if (camLoading) return;
+    if (!window.isSecureContext) { message('La cámara solo funciona si la página se abre con <b>https</b>. Subila a tu sitio con https y probá de nuevo.'); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { message('Este navegador no permite usar la cámara.'); return; }
+    camLoading = true; camBtn.classList.add('busy');
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+      video.srcObject = stream;
+      await video.play();
+      if (!landmarker) {
+        message('Cargando el detector de manos…', 0);
+        const vision = await import(MP + '/vision_bundle.mjs');
+        const files = await vision.FilesetResolver.forVisionTasks(MP + '/wasm');
+        const opts = delegate => ({
+          baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numHands: 2,
+          minHandDetectionConfidence: .6, minHandPresenceConfidence: .5, minTrackingConfidence: .5
+        });
+        try { landmarker = await vision.HandLandmarker.createFromOptions(files, opts('GPU')); }
+        catch (_) { landmarker = await vision.HandLandmarker.createFromOptions(files, opts('CPU')); }
+      }
+      camOn = true; camBtn.classList.add('on'); camBox.classList.add('show');
+      const vw = video.videoWidth || 4, vh = video.videoHeight || 3;
+      camBox.style.height = Math.round(96 * vh / vw) + 'px';
+      camDraw.width = 192; camDraw.height = Math.round(192 * vh / vw);
+      message('Cámara lista. Mostrá la mano: <b>pellizcá</b> para girar, <b>puño</b> para atraer, <b>V</b> para cambiar de forma.', 5000);
+      requestAnimationFrame(trackLoop);
+    } catch (err) {
+      console.error(err);
+      stopCamera();
+      const n = err && err.name;
+      if (n === 'NotAllowedError' || n === 'SecurityError') {
+        message(window.top !== window
+          ? 'Acá adentro la cámara está bloqueada. Abrí la página desde tu propio sitio (con https) para usarla.'
+          : 'No hay permiso para usar la cámara. Activalo en los ajustes del navegador para este sitio y volvé a tocar el botón.', 9000);
+      } else if (n === 'NotFoundError' || n === 'OverconstrainedError') message('No se encontró ninguna cámara.');
+      else message('No se pudo iniciar el detector de manos. Revisá la conexión a internet y probá de nuevo.');
+    } finally { camLoading = false; camBtn.classList.remove('busy'); }
+  }
+
+  function stopCamera() {
+    camOn = false; camBtn.classList.remove('on'); camBox.classList.remove('show');
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null; video.srcObject = null; lastVT = -1;
+    hs.forEach(st => { if (st.grab) dragVisual(st.grab, false); });
+    hs.clear(); two = null; handFields = []; handBusy = false;
+    cursors.forEach(c => { c.className = 'hand'; });
+  }
+  camBtn.addEventListener('click', () => (camOn ? stopCamera() : startCamera()));
+  document.addEventListener('visibilitychange', () => { if (document.hidden && camOn) stopCamera(); });
+
+  function trackLoop() {
+    if (!camOn) return;
+    if (video.readyState >= 2 && video.currentTime !== lastVT) {
+      lastVT = video.currentTime;
+      let res = null;
+      try { res = landmarker.detectForVideo(video, performance.now()); } catch (e) { console.error(e); }
+      if (res) handleHands(res);
+    }
+    requestAnimationFrame(trackLoop);
+  }
+
+  // Qué forma tiene la mano: pellizco, puño, abierta o V
+  function analyze(lm, vw, vh) {
+    const d = (i, j) => Math.hypot((lm[i].x - lm[j].x) * vw, (lm[i].y - lm[j].y) * vh);
+    const size = d(0, 9) || 1;
+    const ext = [[8, 6], [12, 10], [16, 14], [20, 18]].map(([tip, pip]) => d(tip, 0) > d(pip, 0) * 1.12);
+    const n = ext.filter(Boolean).length, pinchR = d(4, 8) / size;
+    return {
+      pinchR,
+      fist: n === 0 && d(8, 9) / size < .9 && d(12, 9) / size < .9 && d(16, 9) / size < .9,
+      open: n === 4 && pinchR > .5,
+      peace: ext[0] && ext[1] && !ext[2] && !ext[3] && pinchR > .5
+    };
+  }
+  // Imagen de la cámara (espejada) -> pantalla, con un poco de ganancia para llegar a los bordes
+  const toScreen = p => [clamp((.5 + (.5 - p.x) * 1.35) * W, 0, W), clamp((.5 + (p.y - .5) * 1.35) * H, 0, H)];
+
+  function handleHands(res) {
+    const vw = video.videoWidth || 640, vh = video.videoHeight || 480, now = performance.now();
+    const lms = res.landmarks || [], hand = res.handedness || res.handednesses || [];
+    const list = [], used = new Set();
+
+    lms.forEach((lm, i) => {
+      let key = (hand[i] && hand[i][0] && hand[i][0].categoryName) || 'm';
+      if (used.has(key)) key += i;
+      used.add(key);
+      const a = analyze(lm, vw, vh);
+      let st = hs.get(key);
+      if (!st) { st = { pinch: false, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, fresh: true, peaceT: 0, peaceDone: false, grab: null }; hs.set(key, st); }
+      st.seen = now;
+      const was = st.pinch;
+      st.pinch = !a.fist && (was ? a.pinchR < .55 : a.pinchR < .35); // con histéresis para que no titile
+      st.fist = a.fist; st.open = a.open && !st.pinch; st.peace = a.peace && !st.pinch;
+      const src = st.pinch ? { x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 } : (st.fist || st.open) ? lm[9] : lm[8];
+      const [sx, sy] = toScreen(src);
+      if (st.fresh) { st.x = sx; st.y = sy; st.fresh = false; }
+      st.px = st.x; st.py = st.y;
+      st.x += (sx - st.x) * .55; st.y += (sy - st.y) * .55;
+      if (was !== st.pinch) { st.px = st.x; st.py = st.y; }
+      st.started = st.pinch && !was; st.ended = !st.pinch && was;
+      list.push(st);
+    });
+
+    // manos que salieron de cuadro
+    hs.forEach((st, k) => { if (now - st.seen > 250) { if (st.grab) dragVisual(st.grab, false); hs.delete(k); } });
+
+    const pinching = list.filter(s => s.pinch);
+    handFields = [];
+    handBusy = list.length > 0;
+    let label = list.length ? 'mano' : '—';
+
+    // al soltar: deja el cuadrado o sigue girando por inercia
+    list.forEach(st => {
+      if (!st.ended) return;
+      if (st.grab) { dragVisual(st.grab, false); st.grab = null; }
+      else if (!two) { angVel.x = st.vx; angVel.y = st.vy; }
+    });
+
+    if (pinching.length >= 2) {
+      // dos manos: separar = zoom, girar = rotar, mover juntas = girar en 3D
+      const [a, b] = pinching;
+      [a, b].forEach(s => { if (s.grab) { dragVisual(s.grab, false); s.grab = null; } });
+      const d = Math.hypot(b.x - a.x, b.y - a.y), ang = Math.atan2(b.y - a.y, b.x - a.x), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      if (two) {
+        if (two.d > 20) zoomT = clamp(zoomT * d / two.d, .45, 3.2);
+        let da = ang - two.ang; if (da > Math.PI) da -= TAU; if (da < -Math.PI) da += TAU;
+        handRot.z -= da; handRot.x += (mx - two.mx) * .006; handRot.y += (my - two.my) * .006;
+      }
+      two = { d, ang, mx, my };
+      label = '🙌 zoom / rotar';
+    } else {
+      two = null;
+      const st = pinching[0];
+      if (st) {
+        if (st.started && squareEditable()) { const h = nearestHandle(st.x, st.y, 48); if (h) { st.grab = h; dragVisual(h, true); } }
+        const dx = st.x - st.px, dy = st.y - st.py;
+        if (st.grab) { moveHandle(st.grab, dx, dy); label = '🤏 cuadrado'; }
+        else {
+          const k = .0075;
+          handRot.x += dx * k; handRot.y += dy * k;
+          st.vx = st.vx * .5 + dx * k * .25; st.vy = st.vy * .5 + dy * k * .25;
+          label = '🤏 girar';
+        }
+      }
+    }
+
+    list.forEach(st => {
+      if (st.pinch) return;
+      if (st.fist) { handFields.push({ x: st.x, y: st.y, r: 2.2, s: .022, sw: .8 }); if (!pinching.length) label = '✊ atraer'; }
+      else if (st.open) { handFields.push({ x: st.x, y: st.y, r: 1.1, s: -.01, sw: 0 }); if (!pinching.length && label === 'mano') label = '🖐️ empujar'; }
+      if (st.peace) {
+        if (!st.peaceT) st.peaceT = now;
+        if (!st.peaceDone && now - st.peaceT > 600) { st.peaceDone = true; nextMode(); }
+        label = '✌️ cambiar';
+      } else { st.peaceT = 0; st.peaceDone = false; }
+    });
+
+    // cursores en pantalla
+    cursors.forEach((c, i) => {
+      const st = list[i];
+      if (!st) { c.className = 'hand'; return; }
+      c.className = 'hand show' + (st.grab ? ' pinch grab' : st.pinch ? ' pinch' : st.fist ? ' fist' : st.open ? ' open' : '');
+      c.style.transform = `translate(${st.x}px, ${st.y}px)`;
+    });
+    camGest.textContent = label;
+
+    // esqueleto de la mano sobre la vista previa
+    const cw = camDraw.width, ch = camDraw.height;
+    camCtx.clearRect(0, 0, cw, ch);
+    lms.forEach((lm, i) => {
+      const st = list[i];
+      camCtx.strokeStyle = camCtx.fillStyle = st && st.pinch ? '#ffffff' : st && st.fist ? '#ff5fd2' : '#5ef2ff';
+      camCtx.lineWidth = 2;
+      camCtx.beginPath();
+      BONES.forEach(([p, q]) => { camCtx.moveTo(lm[p].x * cw, lm[p].y * ch); camCtx.lineTo(lm[q].x * cw, lm[q].y * ch); });
+      camCtx.stroke();
+      lm.forEach(p => { camCtx.beginPath(); camCtx.arc(p.x * cw, p.y * ch, 2.2, 0, TAU); camCtx.fill(); });
+    });
+  }
+
+  /* =========================================================
      Bucle principal
      ========================================================= */
   let last = performance.now();
@@ -760,11 +1026,18 @@
     const dtf = clamp((now - last) / 16.67, .25, 3); last = now;
     const t = now * .001;
 
+    // rotación pedida por las manos (se reparte suave entre frames)
+    if (handRot.x || handRot.y || handRot.z) {
+      const ax = handRot.x * .45, ay = handRot.y * .45, az = handRot.z * .45;
+      rotateWorld(0, 1, 0, ax); rotateWorld(1, 0, 0, ay); rotateWorld(0, 0, 1, az);
+      handRot.x -= ax; handRot.y -= ay; handRot.z -= az;
+      if (Math.abs(handRot.x) + Math.abs(handRot.y) + Math.abs(handRot.z) < 1e-4) handRot.x = handRot.y = handRot.z = 0;
+    }
     // rotación con inercia + giro automático suave
     if (!pointers.size) {
       rotateWorld(0, 1, 0, angVel.x * dtf); rotateWorld(1, 0, 0, angVel.y * dtf);
       const decay = Math.pow(.95, dtf); angVel.x *= decay; angVel.y *= decay;
-      if (Math.abs(angVel.x) + Math.abs(angVel.y) < .002 && mode !== 'cuadrado') rotateWorld(0, 1, 0, .0016 * dtf);
+      if (Math.abs(angVel.x) + Math.abs(angVel.y) < .002 && mode !== 'cuadrado' && !handBusy) rotateWorld(0, 1, 0, .0016 * dtf);
     }
     starYaw += angVel.x * .05; starPitch += angVel.y * .05;
 
@@ -774,8 +1047,9 @@
     if (mode === 'cuadrado') updateSquareTargets();
 
     // física: resorte hacia la forma + respiración + fuerzas del dedo
-    let ac = null;
-    if (attract) ac = screenToLocal(attract.x, attract.y);
+    const fl = [];
+    if (attract) fl.push({ c: screenToLocal(attract.x, attract.y), r: 2.2, s: .02, sw: .8 });
+    for (const f of handFields) fl.push({ c: screenToLocal(f.x, f.y), r: f.r, s: f.s, sw: f.sw });
     const damp = Math.pow(.86, dtf), bt = t * .9;
     for (let i = 0; i < N; i++) {
       const o = i * 3, r = rnd[i], k = kSp[i] * dtf;
@@ -783,11 +1057,12 @@
       let vx = vel[o] + (tgt[o] + bx - pos[o]) * k;
       let vy = vel[o + 1] + (tgt[o + 1] + by - pos[o + 1]) * k;
       let vz = vel[o + 2] + (tgt[o + 2] + bz - pos[o + 2]) * k;
-      if (ac) {
-        const dx = ac[0] - pos[o], dy = ac[1] - pos[o + 1], dz = ac[2] - pos[o + 2], d = Math.hypot(dx, dy, dz);
-        if (d < 2.2 && d > .05) {
-          const f = (1 - d / 2.2) * .02 * dtf / d;
-          vx += dx * f + dy * f * .8; vy += dy * f - dx * f * .8; vz += dz * f; // atracción + remolino
+      for (let j = 0; j < fl.length; j++) {
+        const F = fl[j], c = F.c;
+        const dx = c[0] - pos[o], dy = c[1] - pos[o + 1], dz = c[2] - pos[o + 2], d = Math.hypot(dx, dy, dz);
+        if (d < F.r && d > .05) {
+          const f = (1 - d / F.r) * F.s * dtf / d;
+          vx += dx * f + dy * f * F.sw; vy += dy * f - dx * f * F.sw; vz += dz * f; // atracción/empuje + remolino
         }
       }
       vx *= damp; vy *= damp; vz *= damp;
