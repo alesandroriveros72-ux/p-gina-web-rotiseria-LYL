@@ -55,7 +55,7 @@ export function createHands(holo, desk, ui) {
       const vw = video.videoWidth || 4, vh = video.videoHeight || 3;
       camBox.style.height = Math.round(96 * vh / vw) + 'px';
       camDraw.width = 192; camDraw.height = Math.round(192 * vh / vw);
-      ui.message('Cámara lista. <b>Pellizcá</b> para agarrar o tocar, <b>puño</b> sobre un panel para cerrarlo, <b>mano abierta</b> quieta para el menú.', 6000);
+      ui.message('Cámara lista. Mostrá la mano: <b>pellizcá</b> para girar o tocar botones, <b>puño</b> para atraer (sobre un panel lo cierra), <b>V</b> para cambiar de forma.', 6000);
       resizeFx();
       requestAnimationFrame(loop);
       bus.emit('cam', true);

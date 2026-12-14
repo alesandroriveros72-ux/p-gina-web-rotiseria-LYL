@@ -66,7 +66,7 @@ export function registerPanels(app) {
       body.innerHTML = `<div class="gauges"></div><div class="kv"></div><canvas class="spark" width="280" height="46"></canvas>`;
       const g = body.querySelector('.gauges'), kv = body.querySelector('.kv'), cv = body.querySelector('.spark'), cx = cv.getContext('2d');
       const hist = [];
-      const iv = setInterval(async () => {
+      const upd = async () => {
         const s = await app.sysInfo();
         hist.push(s.fps); if (hist.length > 60) hist.shift();
         g.innerHTML = gauge(s.battery != null ? s.battery : 0, s.charging ? 'Cargando' : 'Batería', s.battery != null ? s.battery + '%' : '—')
@@ -79,7 +79,8 @@ export function registerPanels(app) {
         ].map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join('');
         cx.clearRect(0, 0, cv.width, cv.height); cx.strokeStyle = '#5ef2ff'; cx.lineWidth = 1.5; cx.beginPath();
         hist.forEach((v, i) => { const x = i / 59 * cv.width, y = cv.height - Math.min(1, v / 70) * (cv.height - 4) - 2; i ? cx.lineTo(x, y) : cx.moveTo(x, y); }); cx.stroke();
-      }, 1000);
+      };
+      upd(); const iv = setInterval(upd, 1000);
       return { onClose() { clearInterval(iv); } };
     }
   });
@@ -166,7 +167,7 @@ export function registerPanels(app) {
 
   /* ---------- visión (memoria de la cámara) ---------- */
   desk.register('vision', {
-    title: 'Visión', icon: ICON.eye, side: 'right', w: 340,
+    title: 'Memoria visual', icon: ICON.eye, side: 'right', w: 340,
     build(body) {
       body.innerHTML = `<div class="row"><button class="chip vs-look">${ICON.eye}<span>¿Qué ves?</span></button><button class="chip vs-snap">Guardar foto</button></div>
         <div class="row"><input class="vs-q" placeholder="Buscar objeto (ej.: mis llaves)" aria-label="Buscar objeto"><button class="chip vs-find">${ICON.search}</button></div>
@@ -191,7 +192,7 @@ export function registerPanels(app) {
 
   /* ---------- chat / registro ---------- */
   desk.register('chat', {
-    title: 'Conversación', icon: ICON.chat, side: 'right', w: 340,
+    title: 'Asistente', icon: ICON.spark, side: 'right', w: 340,
     build(body) {
       body.innerHTML = `<div class="ch-list scroll" data-scroll></div><div class="ch-foot"><small class="ch-m muted"></small><button class="chip ch-new">Nueva conversación</button></div>`;
       const list = body.querySelector('.ch-list'), met = body.querySelector('.ch-m');
@@ -268,7 +269,7 @@ export function registerPanels(app) {
         <label>Nombre del asistente (también es la palabra para llamarlo)<input data-s="aiName" value="${esc(S.aiName)}"></label>
         <h4>Inteligencia (Claude)</h4>
         <label>Conexión<select data-s="conn">${opt('proxy', 'Servidor de mi sitio (Netlify)', S.conn)}${opt('key', 'Mi clave en este dispositivo', S.conn)}</select></label>
-        <label class="c-proxy">Token del HUD (el mismo que pusiste en Netlify)<input data-s="proxyToken" type="password" value="${esc(S.proxyToken)}" autocomplete="off"></label>
+        <label class="c-proxy">Token del sitio (el mismo PROXY_TOKEN que pusiste en Netlify)<input data-s="proxyToken" type="password" value="${esc(S.proxyToken)}" autocomplete="off"></label>
         <label class="c-key">Clave de Anthropic (queda guardada solo en este dispositivo)<input data-s="apiKey" type="password" value="${esc(S.apiKey)}" placeholder="sk-ant-…" autocomplete="off"></label>
         <label>Modelo<select data-s="model">${opt('claude-opus-5-5', 'Claude Opus 5.5 · el más capaz (recomendado)', S.model)}${opt('claude-sonnet-5-5', 'Claude Sonnet 5.5 · equilibrado', S.model)}${opt('claude-haiku-5-5', 'Claude Haiku 5.5 · el más rápido y barato', S.model)}</select></label>
         <label>Cuánto piensa antes de contestar<select data-s="effort">${opt('low', 'Poco (más rápido)', S.effort)}${opt('medium', 'Normal', S.effort)}${opt('high', 'Mucho (más lento)', S.effort)}</select></label>

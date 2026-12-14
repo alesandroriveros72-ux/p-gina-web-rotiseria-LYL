@@ -1,21 +1,22 @@
-// Arranque del HUD: une el holograma, los paneles, las manos, la voz, el asistente y los avisos.
-import { $, h, bus, store, settings, setSetting, fmtTime, fmtDur, chime, vibrate, flash, sleep } from './core.js';
+// Segundo Cerebro: une el holograma de partículas con los apartados, las manos, la voz, el asistente y los avisos.
+import { $, $$, h, bus, store, settings, setSetting, fmtTime, fmtDur, chime, flash, sleep, COARSE } from './core.js';
 import { ICON } from './icons.js';
-import { createHologram, MODES } from './particles.js';
-import { createDesk, createDock, createRadial } from './desk.js';
+import { createHologram } from './particles.js';
+import { createDesk, createRadial } from './desk.js';
 import { createHands } from './hands.js';
 import { createNotify } from './notify.js';
 import { createEarth } from './earth.js';
 import { createVoice } from './voice.js';
 import { createAssistant } from './assistant.js';
 import { registerPanels, createMusic } from './panels.js';
-import { weather, wmo, news, memory, notes, myPlace } from './services.js';
+import { weather, wmo, news, memory, notes } from './services.js';
 
 const t0 = Date.now();
-const app = {};
-window.nexo = app; // útil para depurar desde la consola
+const app = { bus };
+window.cerebro = app; // útil para depurar desde la consola
+const body = document.body;
 
-/* ---------- interfaz base ---------- */
+/* ---------- mensajes ---------- */
 let msgT;
 const ui = app.ui = {
   message(html, ms = 6000) {
@@ -26,8 +27,6 @@ const ui = app.ui = {
   radialOpen: () => radial.isOpen()
 };
 $('#msg').addEventListener('click', () => $('#msg').classList.remove('show'));
-const brand = () => { $('#brandName').textContent = (settings.aiName || 'Nexo').toUpperCase(); };
-brand(); bus.on('settings', brand);
 bus.on('ui:message', m => ui.message(m));
 
 const holo = app.holo = createHologram();
@@ -38,43 +37,61 @@ const voice = app.voice = createVoice();
 const music = app.music = createMusic(holo);
 const hands = app.hands = createHands(holo, desk, ui);
 const earth = app.earth = createEarth(holo, ui);
-bus.emit('holo:mode', holo.mode); // por si arrancó en la Tierra
 
 // el taller 3D se carga recién cuando se usa (three.js pesa)
 let studioP = null;
 const loadStudio = () => (studioP ||= import('./studio3d.js').then(m => m.createStudio(app)).catch(e => { studioP = null; ui.message('No pude abrir el taller 3D.'); throw e; }));
-app.studio = { open: () => loadStudio().then(s => s.open()), close: () => studioP && studioP.then(s => s.close()), apply: a => loadStudio().then(s => s.apply(a)), get isOpen() { return document.body.classList.contains('studio-on'); } };
+app.studio = { open: () => loadStudio().then(s => s.open()), close: () => studioP && studioP.then(s => s.close()), apply: a => loadStudio().then(s => s.apply(a)), get isOpen() { return body.classList.contains('studio-on'); } };
 
-/* ---------- subtítulos + voz ---------- */
+/* ---------- modos (abajo) y cuadrado (arriba), como en la primera versión ---------- */
+const modeBtns = $$('#modes button');
+modeBtns.forEach(b => b.addEventListener('click', () => holo.setMode(b.dataset.mode)));
+const markMode = m => modeBtns.forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+bus.on('holo:mode', markMode); markMode(holo.mode);
+bus.emit('holo:mode', holo.mode); // por si arrancó en la Tierra
+$('#sqMode').addEventListener('click', () => holo.square.next());
+$('#sqReset').addEventListener('click', () => holo.square.reset());
+bus.on('holo:square', st => { $('#sqMode span').textContent = st; });
+
+/* ---------- respuesta del asistente + voz ---------- */
 const cap = $('#caption'); let capT;
 function caption(text, keep) {
   cap.textContent = text; cap.classList.toggle('show', !!text); clearTimeout(capT);
-  if (text && !keep) capT = setTimeout(() => cap.classList.remove('show'), 7000);
+  if (text && !keep) capT = setTimeout(() => cap.classList.remove('show'), 8000);
+  if (text) cap.scrollTop = cap.scrollHeight;
 }
-app.say = text => { if (!text) return; voice.say(text); };
-bus.on('ai:start', () => { document.body.classList.add('thinking'); caption('…', true); });
+cap.addEventListener('click', () => cap.classList.remove('show'));
+app.say = text => { if (text) voice.say(text); };
 let capTxt = '';
-bus.on('ai:start', () => { capTxt = ''; });
-bus.on('ai:delta', d => { capTxt += d; document.body.classList.remove('thinking'); caption(capTxt.slice(-240), true); holo.setLevel(.25); });
-bus.on('ai:done', t => { document.body.classList.remove('thinking'); if (t) caption(t.slice(-240)); else caption(''); });
-bus.on('ai:error', m => { document.body.classList.remove('thinking'); caption(m); chime('err'); });
-bus.on('ai:tool', n => { holo.setLevel(.5); flash('⚙ ' + n.replace(/_/g, ' ')); });
+bus.on('ai:start', () => { body.classList.add('thinking'); capTxt = ''; caption('Pensando…', true); });
+bus.on('ai:delta', d => { capTxt += d; body.classList.remove('thinking'); caption(capTxt, true); holo.setLevel(.25); });
+bus.on('ai:done', t => { body.classList.remove('thinking'); caption(t || ''); });
+bus.on('ai:error', m => { body.classList.remove('thinking'); caption(m); chime('err'); });
+bus.on('ai:tool', n => { holo.setLevel(.5); flash(n.replace(/_/g, ' ')); });
 bus.on('voice:beat', () => holo.setLevel(.55));
-bus.on('speaking', s => document.body.classList.toggle('speaking', s));
+bus.on('speaking', s => body.classList.toggle('speaking', s));
 
-/* ---------- barra de comandos ---------- */
-const cmd = $('#cmd');
+/* ---------- barra del asistente ---------- */
+const cmd = $('#cmd'), askBtn = $('#askBtn');
 const assistant = app.assistant = createAssistant(app);
-function submit() { const v = cmd.value.trim(); if (!v) return; cmd.value = ''; cmd.blur(); wake(); assistant.ask(v); }
+function setAsk(on) {
+  body.classList.toggle('ask-on', on); askBtn.classList.toggle('on', on);
+  if (on && !COARSE) setTimeout(() => cmd.focus(), 50); else if (!on) cmd.blur();
+}
+app.setAsk = setAsk;
+askBtn.addEventListener('click', () => setAsk(!body.classList.contains('ask-on')));
+function submit() { const v = cmd.value.trim(); if (!v) return; cmd.value = ''; if (COARSE) cmd.blur(); wake(); assistant.ask(v); }
 $('#sendBtn').addEventListener('click', submit);
 cmd.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
 bus.on('voice:interim', t => { if (t) { cmd.value = t; cmd.classList.add('live'); } else cmd.classList.remove('live'); });
 bus.on('voice:command', t => { cmd.value = ''; cmd.classList.remove('live'); wake(); assistant.ask(t); });
 bus.on('listening', () => holo.setLevel(.4));
 bus.on('wake', () => { wake(); chime('on'); holo.burst(.03); });
-bus.on('clap2', () => { if (asleep) wake(true); else { chime('on'); voice.listenOnce(t => bus.emit('voice:interim', t)); } });
-addEventListener('keydown', e => { // atajo: barra espaciadora larga o "/" para escribir
-  if (e.key === '/' && document.activeElement !== cmd && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) { e.preventDefault(); cmd.focus(); }
+bus.on('clap2', () => { if (asleep) wake(true); else { chime('on'); setAsk(true); voice.listenOnce(t => bus.emit('voice:interim', t)); } });
+addEventListener('keydown', e => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+  if (e.key === '/' && !typing) { e.preventDefault(); setAsk(true); cmd.focus(); }
+  if (e.key === 'Escape') { if (!$('#sheet').classList.contains('gone')) closeSheet(); else if (body.classList.contains('ask-on')) setAsk(false); }
 });
 
 /* ---------- herramientas (lo que Claude puede hacer) ---------- */
@@ -156,7 +173,7 @@ app.tools = {
     if (dormir != null) sleepMode(dormir);
     if (voz != null) setSetting('speak', voz);
     if (escucha_continua != null) setSetting('wake', escucha_continua);
-    return { escritorio: document.body.classList.contains('desk'), dormido: asleep, voz: settings.speak, escucha_continua: settings.wake };
+    return { escritorio: body.classList.contains('desk'), dormido: asleep, voz: settings.speak, escucha_continua: settings.wake };
   },
   musica: ({ accion }) => {
     if (accion === 'abrir' || !music.count) { desk.open('musica'); if (!music.count) return 'Abrí el reproductor: el usuario tiene que cargar canciones con el botón Cargar.'; }
@@ -165,7 +182,7 @@ app.tools = {
   }
 };
 
-app.state = () => ({ panels: desk.openIds(), mode: holo.mode, cam: hands.on, desk: document.body.classList.contains('desk'), studio: app.studio.isOpen, sched: notify.sched().length });
+app.state = () => ({ panels: desk.openIds(), mode: holo.mode, cam: hands.on, desk: body.classList.contains('desk'), studio: app.studio.isOpen, sched: notify.sched().length });
 
 let batt = null;
 if (navigator.getBattery) navigator.getBattery().then(b => { batt = b; const upd = () => bus.emit('battery', b); ['levelchange', 'chargingchange'].forEach(e => b.addEventListener(e, upd)); upd(); }).catch(() => {});
@@ -184,49 +201,68 @@ app.sysInfo = async () => {
 
 registerPanels(app);
 
-/* ---------- dock y menú radial ---------- */
-const dockItems = [
-  ['reloj', 'Reloj', ICON.clock], ['clima', 'Clima', ICON.weather], ['noticias', 'Noticias', ICON.news], ['sistema', 'Sistema', ICON.system],
-  ['notas', 'Notas', ICON.notes], ['musica', 'Música', ICON.music], ['vision', 'Visión', ICON.eye], ['chat', 'Chat', ICON.chat], ['holograma', 'Holograma', ICON.holo]
-].map(([id, label, icon]) => ({ id, label, icon, action: () => desk.toggle(id) }));
-dockItems.splice(4, 0, { id: 'v-tierra', label: 'Tierra', icon: ICON.globe, action: () => holo.setMode(holo.mode === 'tierra' ? 'red' : 'tierra') },
-  { id: 'v-taller', label: 'Taller 3D', icon: ICON.cube, action: () => (app.studio.isOpen ? app.studio.close() : app.studio.open()) });
-createDock(dockItems);
-bus.on('holo:mode', m => document.querySelector('[data-dock="v-tierra"]')?.classList.toggle('on', m === 'tierra'));
-bus.on('view', v => document.querySelector('[data-dock="v-taller"]')?.classList.toggle('on', v === 'studio'));
+/* ---------- apartados ---------- */
+const toggleEarth = () => holo.setMode(holo.mode === 'tierra' ? 'red' : 'tierra');
+const toggleStudio = () => (app.studio.isOpen ? app.studio.close() : app.studio.open());
+const TILES = [
+  ['chat', 'Asistente', ICON.spark],
+  ['reloj', 'Reloj y alarmas', ICON.clock],
+  ['avisos', 'Avisos', ICON.bell],
+  ['clima', 'Clima', ICON.weather],
+  ['noticias', 'Noticias', ICON.news],
+  ['notas', 'Notas', ICON.notes],
+  ['musica', 'Música', ICON.music],
+  ['vision', 'Memoria visual', ICON.eye],
+  ['sistema', 'Sistema', ICON.system],
+  ['holograma', 'Holograma', ICON.holo],
+  ['v-tierra', 'Planeta Tierra', ICON.globe, toggleEarth, () => holo.mode === 'tierra'],
+  ['v-taller', 'Taller 3D', ICON.cube, toggleStudio, () => app.studio.isOpen],
+  ['v-desk', 'Escritorio con cámara', ICON.desk, () => setDesk(!body.classList.contains('desk')), () => body.classList.contains('desk')],
+  ['v-sleep', 'Dormir', ICON.sleep, () => sleepMode(true), () => asleep],
+  ['ajustes', 'Ajustes', ICON.gear],
+  ['v-close', 'Cerrar todo', ICON.x3, () => { desk.closeAll(); if (holo.mode === 'tierra') holo.setMode('red'); app.studio.close(); }, () => false]
+];
+const sheet = $('#sheet'), tilesEl = $('#tiles');
+TILES.forEach(([id, label, icon, action]) => tilesEl.append(h('button', {
+  class: 'tile', 'data-tile': id, onclick: () => { closeSheet(); (action || (() => desk.toggle(id)))(); }
+}, h('span', { html: icon }), h('span', {}, label))));
+function markTiles() {
+  TILES.forEach(([id, , , action, isOn]) => tilesEl.querySelector(`[data-tile="${id}"]`).classList.toggle('on', isOn ? isOn() : !action && desk.isOpen(id)));
+}
+function openSheet() { markTiles(); sheet.classList.remove('gone'); $('#appsBtn').classList.add('on'); }
+function closeSheet() { sheet.classList.add('gone'); $('#appsBtn').classList.remove('on'); }
+app.openSheet = openSheet;
+$('#appsBtn').addEventListener('click', () => (sheet.classList.contains('gone') ? openSheet() : closeSheet()));
+$('#sheetClose').addEventListener('click', closeSheet);
+sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
+$('#bellBtn').addEventListener('click', () => desk.toggle('avisos'));
+const markRail = () => { $('#bellBtn').classList.toggle('on', desk.isOpen('avisos')); };
+bus.on('panel:open', markRail); bus.on('panel:close', markRail);
 
+// menú en círculo: con la mano abierta quieta o con clic derecho en el fondo
 const radial = createRadial([
+  { label: 'Asistente', icon: ICON.spark, action: () => { setAsk(true); voice.listenOnce(t => bus.emit('voice:interim', t)); } },
   { label: 'Reloj', icon: ICON.clock, action: () => desk.open('reloj') },
   { label: 'Clima', icon: ICON.weather, action: () => desk.open('clima') },
   { label: 'Noticias', icon: ICON.news, action: () => desk.open('noticias') },
-  { label: 'Sistema', icon: ICON.system, action: () => desk.open('sistema') },
-  { label: 'Tierra', icon: ICON.globe, action: () => holo.setMode('tierra') },
+  { label: 'Tierra', icon: ICON.globe, action: toggleEarth },
   { label: 'Taller', icon: ICON.cube, action: () => app.studio.open() },
-  { label: 'Hablar', icon: ICON.mic, action: () => voice.listenOnce(t => bus.emit('voice:interim', t)) },
+  { label: 'Apartados', icon: ICON.apps, action: openSheet },
   { label: 'Cerrar todo', icon: ICON.x3, action: () => { desk.closeAll(); if (holo.mode === 'tierra') holo.setMode('red'); app.studio.close(); } }
 ]);
-$('#gl').addEventListener('contextmenu', e => { e.preventDefault(); radial.openAt(e.clientX, e.clientY); });
+addEventListener('contextmenu', e => { if (e.target.closest('#gl, #sq')) { e.preventDefault(); radial.openAt(e.clientX, e.clientY); } });
 
-/* ---------- barra superior ---------- */
-$('#bellBtn').addEventListener('click', () => desk.toggle('avisos'));
-$('#setBtn').addEventListener('click', () => desk.toggle('ajustes'));
-$('#deskBtn').addEventListener('click', () => setDesk(!document.body.classList.contains('desk')));
-$('#sleepBtn').addEventListener('click', () => sleepMode(true));
-function tickTop() {
-  const d = new Date(); $('#topTime').textContent = fmtTime(d);
+// cuenta regresiva del próximo temporizador debajo de los botones de la derecha
+function tickRail() {
   const next = notify.sched()[0];
-  $('#topTimer').textContent = next ? (next.kind === 'timer' ? '⏱ ' + fmtDur(next.at - Date.now()) : '⏰ ' + fmtTime(new Date(next.at))) : '';
+  $('#railTimer').textContent = next ? (next.kind === 'timer' ? fmtDur(next.at - Date.now()) : '⏰ ' + fmtTime(new Date(next.at))) : '';
 }
-setInterval(tickTop, 500); tickTop();
-bus.on('battery', b => { $('#topBatt').textContent = Math.round(b.level * 100) + '%' + (b.charging ? '⚡' : ''); });
-const net = () => $('#topNet').classList.toggle('off', !navigator.onLine);
-addEventListener('online', net); addEventListener('offline', () => { net(); notify.notify({ title: 'Sin conexión', body: 'Perdí internet. Los comandos simples siguen funcionando.', level: 'warn' }); });
-net();
+setInterval(tickRail, 500); tickRail();
+addEventListener('offline', () => notify.notify({ title: 'Sin conexión', body: 'Perdí internet. Los comandos simples siguen funcionando.', level: 'warn' }));
 
-/* ---------- escritorio holográfico (cámara de fondo) ---------- */
+/* ---------- escritorio (cámara de fondo con los apartados alrededor) ---------- */
 async function setDesk(on) {
-  document.body.classList.toggle('desk', on); store.set('desk', on);
-  $('#deskBtn').classList.toggle('on', on);
+  body.classList.toggle('desk', on); store.set('desk', on);
   if (on) {
     if (!hands.on && settings.deskCam) await hands.start();
     if (!desk.openIds().length) ['reloj', 'sistema', 'clima', 'noticias'].forEach(p => desk.open(p));
@@ -239,7 +275,7 @@ app.setDesk = setDesk;
 /* ---------- dormir / despertar ---------- */
 let asleep = false;
 function sleepMode(on) {
-  asleep = on; document.body.classList.toggle('asleep', on);
+  asleep = on; body.classList.toggle('asleep', on);
   holo.setDim(on ? .18 : 1); holo.setSpin(on ? .3 : 1);
   if (on) { voice.hush(); chime('off'); }
 }
@@ -276,32 +312,26 @@ async function rainCheck() {
 }
 setInterval(rainCheck, 30 * 60000);
 
-/* ---------- arranque ---------- */
+/* ---------- inicio ---------- */
 function greet(short) {
   const hr = new Date().getHours(), part = hr < 6 ? 'Buenas noches' : hr < 13 ? 'Buen día' : hr < 20 ? 'Buenas tardes' : 'Buenas noches';
   const n = settings.userName ? `, ${settings.userName}` : '';
-  const s = short ? `Acá estoy${n}.` : `${part}${n}. ${settings.aiName} en línea. Son las ${fmtTime()}.`;
+  const s = short ? `Acá estoy${n}.` : `${part}${n}. Soy ${settings.aiName}: tocá ✨ para hablarme o escribirme.`;
   caption(s); app.say(s);
 }
-async function boot() {
-  const veil = $('#boot'), log = $('#bootLog');
-  const lines = ['Iniciando núcleo holográfico', `Partículas: ${holo.N.toLocaleString('es-AR')}`, 'Escritorio y paneles', 'Detector de manos: en espera', 'Voz: ' + (voice.supported ? 'lista' : 'solo texto'), 'Asistente: ' + (settings.conn === 'key' ? 'clave local' : 'servidor del sitio')];
-  for (const l of lines) { log.append(h('div', {}, '› ' + l)); await sleep(140); }
-  $('#bootGo').classList.add('show');
-  await new Promise(r => $('#bootGo').addEventListener('click', r, { once: true }));
-  voice.unlock(); chime('on');
-  veil.classList.add('gone'); holo.burst(.05);
-  setTimeout(() => veil.remove(), 700);
-  if (!store.get('seenHelp')) { store.set('seenHelp', true); $('#help').classList.add('show'); }
-  greet();
-  desk.restore();
-  if (store.get('desk')) setDesk(true);
-  if (settings.wake) voice.startWake();
-  if (settings.clap) voice.startClap();
-  setTimeout(rainCheck, 8000);
-}
-$('#helpBtn').addEventListener('click', () => $('#help').classList.add('show'));
-$('#helpClose').addEventListener('click', () => $('#help').classList.remove('show'));
+// la voz y el sonido se habilitan con el primer toque (lo exigen los navegadores)
+document.addEventListener('pointerdown', () => voice.unlock(), { once: true, capture: true });
+
+const hint = $('#hint');
+const closeHint = () => { hint.classList.add('gone'); store.set('seen', 1); };
+$('#start').addEventListener('click', () => { const first = !store.get('seen'); closeHint(); voice.unlock(); chime('on'); holo.burst(.05); if (first) greet(); });
+$('#help').addEventListener('click', () => hint.classList.remove('gone'));
+if (store.get('seen')) hint.classList.add('gone');
+
+desk.restore();
+if (store.get('desk')) setDesk(true);
+if (settings.wake) voice.startWake();
+if (settings.clap) voice.startClap();
+setTimeout(rainCheck, 8000);
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
-boot();

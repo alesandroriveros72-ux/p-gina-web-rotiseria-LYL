@@ -30,16 +30,22 @@ export const bus = {
   emit(ev, data) { (listeners.get(ev) || []).forEach(fn => { try { fn(data); } catch (e) { console.error(ev, e); } }); }
 };
 
-// --- almacenamiento ---
+// --- almacenamiento (mismas claves "sc_" que la primera versión) ---
+try { // trae lo que se haya guardado con la versión intermedia (prefijo nx_)
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith('nx_') && localStorage.getItem('sc_' + k.slice(3)) == null) localStorage.setItem('sc_' + k.slice(3), localStorage.getItem(k));
+  }
+} catch (_) {}
 export const store = {
-  get(k, def) { try { const v = localStorage.getItem('nx_' + k); return v == null ? def : JSON.parse(v); } catch (_) { return def; } },
-  set(k, v) { try { localStorage.setItem('nx_' + k, JSON.stringify(v)); } catch (_) {} }
+  get(k, def) { try { const v = localStorage.getItem('sc_' + k); return v == null ? def : JSON.parse(v); } catch (_) { return def; } },
+  set(k, v) { try { localStorage.setItem('sc_' + k, JSON.stringify(v)); } catch (_) {} }
 };
 
 // --- ajustes ---
 const DEFAULTS = {
   userName: '',
-  aiName: 'Nexo',
+  aiName: 'Cerebro',
   model: 'claude-opus-5-5',
   effort: 'low',
   fast: false,
@@ -65,6 +71,7 @@ const DEFAULTS = {
   sound: true
 };
 export const settings = Object.assign({}, DEFAULTS, store.get('settings', {}));
+if (settings.aiName === 'Nexo') settings.aiName = DEFAULTS.aiName; // nombre de la versión intermedia
 export function setSetting(k, v) { settings[k] = v; store.set('settings', settings); bus.emit('settings', { k, v }); }
 export function resetSettings() { Object.keys(settings).forEach(k => delete settings[k]); Object.assign(settings, DEFAULTS); store.set('settings', settings); bus.emit('settings', {}); }
 
@@ -113,10 +120,10 @@ export function chime(kind = 'notif') {
   }
 }
 
-// --- aviso breve en el centro (para cambios de modo, etc.) ---
+// --- aviso breve en el centro (nombre del modo, etc.) ---
 let flashT;
 export function flash(text) {
-  const el = $('#flash'); if (!el) return;
+  const el = $('#toast'); if (!el) return;
   el.textContent = text; el.classList.add('show');
   clearTimeout(flashT); flashT = setTimeout(() => el.classList.remove('show'), 1200);
 }

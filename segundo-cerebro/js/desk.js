@@ -11,26 +11,26 @@ export function createDesk() {
 
   function register(id, def) { defs.set(id, { id, ...def }); }
 
-  // posición inicial: en la columna de su lado, debajo de los paneles que ya están abiertos ahí
+  // posición inicial: en la columna de su lado, debajo de los paneles que ya están abiertos ahí.
+  // En el celular van a la izquierda, sin tapar los botones de la derecha.
+  const narrow = () => innerWidth < 700;
   function defaultPos(id, w) {
-    const W = innerWidth, H = innerHeight, d = defs.get(id), side = W < 700 ? 'center' : (d.side || 'left');
-    const x = side === 'right' ? W - w - 18 : side === 'center' ? (W - w) / 2 : 18;
-    const top = 64, bottomLimit = H - 200;
-    const same = [...open.values()].map(p => p.el).filter(el => Math.abs((el._x || 0) - x) < 60);
-    let y = top;
-    if (W >= 700) {
-      const bottoms = same.map(el => (el._y || 0) + el.offsetHeight);
-      const lowest = bottoms.length ? Math.max(...bottoms) : 0;
-      y = lowest ? lowest + 10 : top;
-      if (y > bottomLimit) y = top + (same.length % 5) * 36; // ya no entra: en cascada
-    } else y = top + 6 + (same.length % 4) * 30;
-    return { x: Math.max(6, x + (W < 700 ? (same.length % 3 - 1) * 10 : 0)), y };
+    const W = innerWidth, H = innerHeight, d = defs.get(id), top = 66;
+    const same = [...open.values()].map(p => p.el);
+    if (narrow()) return { x: 12, y: top + (same.length % 4) * 28 };
+    const side = d.side || 'left';
+    const x = side === 'right' ? W - w - 78 : side === 'center' ? (W - w) / 2 : 18;
+    const col = same.filter(el => Math.abs((el._x || 0) - x) < 60), bottomLimit = H - 220;
+    const lowest = col.length ? Math.max(...col.map(el => (el._y || 0) + el.offsetHeight)) : 0;
+    let y = lowest ? lowest + 10 : top;
+    if (y > bottomLimit) y = top + (col.length % 5) * 36; // ya no entra: en cascada
+    return { x, y };
   }
 
   function openPanel(id, opts = {}) {
     const d = defs.get(id); if (!d) return false;
     if (open.has(id)) { const p = open.get(id); front(p.el); p.el.classList.remove('minimized'); pulse(p.el); if (p.api && p.api.onOpen) p.api.onOpen(opts); return true; }
-    const w = Math.min(d.w || 320, innerWidth - 12);
+    const w = Math.min(d.w || 320, innerWidth - (narrow() ? 78 : 24));
     const head = h('div', { class: 'panel-head' },
       h('span', { class: 'panel-ico', html: d.icon || '' }),
       h('span', { class: 'panel-title' }, d.title),
@@ -39,7 +39,7 @@ export function createDesk() {
     const body = h('div', { class: 'panel-body' });
     const el = h('section', { class: 'panel opening', 'data-id': id, style: { width: w + 'px' } }, h('i', { class: 'corner tl' }), h('i', { class: 'corner br' }), head, body);
     layer.append(el);
-    const pos = saved[id] && saved[id].x != null && innerWidth >= 700 ? saved[id] : defaultPos(id, w);
+    const pos = saved[id] && saved[id].x != null && !narrow() ? saved[id] : defaultPos(id, w);
     place(el, pos.x, pos.y);
     front(el);
     const api = d.build ? d.build(body, el, opts) || {} : {};
@@ -87,7 +87,7 @@ export function createDesk() {
     let st = null;
     head.addEventListener('pointerdown', e => {
       if (e.target.closest('button')) return;
-      head.setPointerCapture(e.pointerId); front(el);
+      try { head.setPointerCapture(e.pointerId); } catch {} front(el);
       st = { id: e.pointerId, x: e.clientX, y: e.clientY, vx: 0, vy: 0, t: performance.now() };
       el.classList.add('grabbed');
     });
@@ -124,20 +124,7 @@ export function createDesk() {
   };
 }
 
-// Dock inferior (íconos) y menú radial (aparece en la mano abierta o con clic derecho / mantener en el fondo)
-export function createDock(items) {
-  const dock = $('#dock');
-  items.forEach(it => {
-    const b = h('button', { class: 'dock-btn', 'data-dock': it.id, title: it.label, 'aria-label': it.label, onclick: it.action },
-      h('span', { class: 'dock-ico', html: it.icon }), h('span', { class: 'dock-lbl' }, it.label));
-    dock.append(b);
-  });
-  bus.on('panel:open', id => dock.querySelector(`[data-dock="${id}"]`)?.classList.add('on'));
-  bus.on('panel:close', id => dock.querySelector(`[data-dock="${id}"]`)?.classList.remove('on'));
-  bus.on('view', v => dock.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v)));
-  return dock;
-}
-
+// Menú en círculo (aparece en la mano abierta quieta o con clic derecho en el fondo)
 export function createRadial(items) {
   let el = null, timer = 0;
   function openAt(x, y) {

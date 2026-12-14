@@ -1,4 +1,4 @@
-// Notificaciones: avisos dentro del HUD, centro de avisos, notificaciones del sistema
+// Notificaciones: avisos dentro de la app, centro de avisos, notificaciones del sistema
 // y programador de temporizadores / alarmas / recordatorios (se guardan aunque recargues).
 import { $, h, bus, store, settings, chime, vibrate, fmtTime } from './core.js';
 import { ICON } from './icons.js';

@@ -7,7 +7,7 @@ export default async (req) => {
   const base = 'hl=es-419&gl=AR&ceid=AR:es-419';
   const url = q ? `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&${base}` : `https://news.google.com/rss?${base}`;
   try {
-    const xml = await (await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (HUD)' } })).text();
+    const xml = await (await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (SegundoCerebro)' } })).text();
     const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 30).map(([, x]) => {
       const source = tag(x, 'source'); let title = tag(x, 'title');
       if (source && title.endsWith(' - ' + source)) title = title.slice(0, -(source.length + 3));

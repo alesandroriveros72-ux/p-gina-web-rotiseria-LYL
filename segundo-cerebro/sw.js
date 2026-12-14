@@ -1,5 +1,5 @@
 // Service worker: guarda la app para que abra rápido (y sin conexión) y maneja los clics en las notificaciones.
-const CACHE = 'nexo-v1';
+const CACHE = 'segundo-cerebro-v3';
 const SHELL = ['./', 'index.html', 'css/hud.css', 'js/app.js', 'js/core.js', 'js/particles.js', 'js/land-data.js', 'js/hands.js', 'js/desk.js',
   'js/notify.js', 'js/earth.js', 'js/voice.js', 'js/assistant.js', 'js/panels.js', 'js/services.js', 'js/icons.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 

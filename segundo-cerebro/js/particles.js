@@ -419,7 +419,7 @@ export function createHologram() {
   let fields = [], busy = false;
   let pinch = null, longTimer = 0, attract = null, lastTap = null, gestureMulti = false;
   canvas.addEventListener('pointerdown', e => {
-    canvas.setPointerCapture(e.pointerId);
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false });
     angVel.x = angVel.y = 0; quatT = null;
     if (pointers.size === 1) {
@@ -530,7 +530,7 @@ export function createHologram() {
   let drag = null;
   function startDrag(ev, hd) {
     ev.preventDefault(); ev.stopPropagation();
-    hd.g.setPointerCapture(ev.pointerId);
+    try { hd.g.setPointerCapture(ev.pointerId); } catch {}
     drag = { hd, id: ev.pointerId, x: ev.clientX, y: ev.clientY };
     dragVisual(hd, true);
   }

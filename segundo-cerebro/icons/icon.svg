@@ -8,7 +8,8 @@
   <g filter="url(#f)" fill="none" stroke="url(#g)" stroke-linecap="round">
     <circle cx="256" cy="256" r="150" stroke-width="10" stroke-dasharray="60 26"/>
     <circle cx="256" cy="256" r="108" stroke-width="5" opacity=".7"/>
-    <path d="M206 316V196l100 120V196" stroke-width="26" stroke-linejoin="round"/>
+    <path d="M256 256L196 200M256 256L322 208M256 256L214 322M256 256L312 310M196 200L322 208M214 322L312 310" stroke-width="7" opacity=".85"/>
   </g>
+  <g fill="#e9fdff"><circle cx="256" cy="256" r="22"/><circle cx="196" cy="200" r="13"/><circle cx="322" cy="208" r="13"/><circle cx="214" cy="322" r="13"/><circle cx="312" cy="310" r="13"/></g>
   <g fill="#5ef2ff"><circle cx="256" cy="80" r="8"/><circle cx="432" cy="256" r="8"/><circle cx="256" cy="432" r="8"/><circle cx="80" cy="256" r="8"/></g>
 </svg>

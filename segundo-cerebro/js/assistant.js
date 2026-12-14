@@ -1,5 +1,5 @@
-// El asistente: Claude como cerebro del HUD. Contesta en streaming (y en voz, frase por frase)
-// y controla el HUD con herramientas. Los comandos simples se resuelven al instante, sin llamar a la IA.
+// El asistente: Claude como cerebro de la app. Contesta en streaming (y en voz, frase por frase)
+// y controla la app con herramientas. Los comandos simples se resuelven al instante, sin llamar a la IA.
 import { bus, settings, store, fmtTime, fmtDate } from './core.js';
 import { MODES } from './particles.js';
 
@@ -22,8 +22,8 @@ const MODE_ALIASES = { red: 'red', nodos: 'red', cerebro: 'cerebro', galaxia: 'g
 /* ---------- herramientas que Claude puede usar ---------- */
 const T = (name, description, properties, required = []) => ({ name, description, eager_input_streaming: true, input_schema: { type: 'object', properties, required } });
 const TOOLS = [
-  T('abrir_panel', 'Abre un panel del HUD (o lo trae al frente si ya está abierto).', { panel: { type: 'string', enum: PANELS } }, ['panel']),
-  T('cerrar_panel', 'Cierra un panel del HUD, o todos con "todos".', { panel: { type: 'string', enum: [...PANELS, 'todos'] } }, ['panel']),
+  T('abrir_panel', 'Abre un apartado (panel flotante) o lo trae al frente si ya está abierto.', { panel: { type: 'string', enum: PANELS } }, ['panel']),
+  T('cerrar_panel', 'Cierra un apartado, o todos con "todos".', { panel: { type: 'string', enum: [...PANELS, 'todos'] } }, ['panel']),
   T('holograma', 'Cambia el holograma central: forma, zoom y el cuadrado editable del medio.', {
     forma: { type: 'string', enum: MODES },
     cuadrado: { type: 'string', enum: ['editar', 'fijo', 'oculto', 'reiniciar'], description: 'Estado del cuadrado del medio.' },
@@ -34,14 +34,14 @@ const TOOLS = [
   T('recordatorio', 'Programa un recordatorio. Usá en_minutos o a_las (hora local HH:MM, hoy o mañana si ya pasó).', { texto: { type: 'string' }, en_minutos: { type: 'number' }, a_las: { type: 'string' } }, ['texto']),
   T('alarma', 'Pone una alarma a una hora local (HH:MM).', { a_las: { type: 'string' }, etiqueta: { type: 'string' } }, ['a_las']),
   T('cancelar_aviso', 'Cancela un temporizador, alarma o recordatorio por su etiqueta o id. Con "todos" cancela todo.', { etiqueta_o_id: { type: 'string' } }, ['etiqueta_o_id']),
-  T('notificar', 'Muestra una notificación ahora (en el HUD y en el sistema).', { titulo: { type: 'string' }, mensaje: { type: 'string' } }, ['titulo']),
+  T('notificar', 'Muestra una notificación ahora (en la app y en el sistema).', { titulo: { type: 'string' }, mensaje: { type: 'string' } }, ['titulo']),
   T('notas', 'Maneja las notas del usuario.', { accion: { type: 'string', enum: ['agregar', 'listar', 'borrar'] }, texto: { type: 'string' }, id: { type: 'integer' } }, ['accion']),
   T('tierra', 'Vista del planeta: ir a un lugar (muestra hora local y clima), medir la distancia entre dos lugares, o salir.', {
     accion: { type: 'string', enum: ['ir', 'distancia', 'salir'] }, lugar: { type: 'string' }, desde: { type: 'string' }, hasta: { type: 'string' }
   }, ['accion']),
   T('clima', 'Clima actual y pronóstico de un lugar (por defecto, donde está el usuario).', { lugar: { type: 'string' } }),
   T('noticias', 'Titulares de noticias recientes, opcionalmente sobre un tema. También abre el panel.', { tema: { type: 'string' } }),
-  T('estado_sistema', 'Estado del dispositivo y del HUD: batería, red, memoria, FPS, paneles abiertos, temporizadores.', {}),
+  T('estado_sistema', 'Estado del dispositivo y de la app: batería, red, memoria, FPS, paneles abiertos, temporizadores.', {}),
   T('camara', 'Enciende o apaga la cámara (control con las manos), o "mirar" para ver qué hay delante ahora (devuelve una foto).', { accion: { type: 'string', enum: ['encender', 'apagar', 'mirar'] } }, ['accion']),
   T('memoria_visual', 'Busca en las fotos que la cámara fue guardando (con hora) para responder dónde quedó un objeto o qué pasó antes. Devuelve las fotos más recientes.', {
     objeto: { type: 'string', description: 'Qué buscar, por ejemplo "batería LiPo".' }, cantidad: { type: 'integer', description: '1 a 8 fotos. Por defecto 6.' }
@@ -62,21 +62,21 @@ const TOOLS = [
     },
     formato: { type: 'string', enum: ['stl', 'obj', 'glb'] }
   }, ['accion']),
-  T('modo', 'Modos del HUD: escritorio holográfico (cámara de fondo), dormir/despertar, respuestas en voz alta y escucha continua.', {
+  T('modo', 'Modos de la app: escritorio (cámara de fondo con los apartados alrededor), dormir/despertar, respuestas en voz alta y escucha continua.', {
     escritorio: { type: 'boolean' }, dormir: { type: 'boolean' }, voz: { type: 'boolean' }, escucha_continua: { type: 'boolean' }
   }),
-  T('musica', 'Controla el reproductor de música del HUD (el usuario carga sus archivos).', { accion: { type: 'string', enum: ['play', 'pausa', 'siguiente', 'anterior', 'abrir'] } }, ['accion'])
+  T('musica', 'Controla el reproductor de música (el usuario carga sus archivos).', { accion: { type: 'string', enum: ['play', 'pausa', 'siguiente', 'anterior', 'abrir'] } }, ['accion'])
 ];
 
 function systemPrompt() {
-  const ai = settings.aiName || 'Nexo', user = settings.userName ? `El usuario se llama ${settings.userName}.` : '';
-  return `Sos ${ai}, el asistente de un HUD holográfico personal que corre en el navegador (celular o computadora). ${user}
+  const ai = settings.aiName || 'Cerebro', user = settings.userName ? `El usuario se llama ${settings.userName}.` : '';
+  return `Sos ${ai}, el asistente de "Segundo Cerebro", una app de partículas 3D con apartados flotantes que corre en el navegador (celular o computadora). ${user}
 Hablás en español rioplatense, con calidez y precisión. Tus respuestas se leen en voz alta: sé muy breve (una o dos oraciones cortas), sin markdown, sin listas ni emojis, salvo que te pidan detalle.
-Controlás el HUD con herramientas. Cuando el pedido sea una acción (abrir o cerrar paneles, cambiar el holograma, temporizadores, recordatorios, notas, mapa, cámara, diseño 3D, música), hacela directamente sin pedir confirmación y después confirmá en pocas palabras. Si podés hacer varias acciones juntas, pedí todas las herramientas en el mismo turno.
-Paneles: reloj, sistema, clima, noticias, notas, musica, vision (memoria visual de la cámara), chat, avisos, ajustes, holograma. Formas del holograma: red, cerebro, galaxias, cuadrado, tierra.
+Controlás la app con herramientas. Cuando el pedido sea una acción (abrir o cerrar paneles, cambiar el holograma, temporizadores, recordatorios, notas, mapa, cámara, diseño 3D, música), hacela directamente sin pedir confirmación y después confirmá en pocas palabras. Si podés hacer varias acciones juntas, pedí todas las herramientas en el mismo turno.
+Apartados (paneles): reloj, sistema, clima, noticias, notas, musica, vision (memoria visual de la cámara), chat, avisos, ajustes, holograma. Formas del holograma: red, cerebro, galaxias, cuadrado, tierra.
 Memoria visual: si la cámara estuvo prendida, se guardaron fotos cada pocos minutos con su hora. Para preguntas como "¿dónde dejé…?" usá memoria_visual y respondé con la hora y el lugar donde lo viste por última vez; si no lo ves, decilo.
 Taller 3D: componé objetos con piezas básicas en milímetros, Y hacia arriba, apoyados en el suelo (y = alto/2 para que la base toque y=0). Usá medidas realistas y colores. El diseño se exporta como archivo para descargar; nunca se manda a imprimir.
-La fecha, la hora y el estado del HUD llegan en cada mensaje dentro de <estado>. No los repitas salvo que te pregunten.`;
+La fecha, la hora y el estado de la app llegan en cada mensaje dentro de <estado>. No los repitas salvo que te pregunten.`;
 }
 
 /* ---------- validación mínima de las entradas de herramientas ---------- */
@@ -252,7 +252,7 @@ export function createAssistant(app) {
     console.error(e);
     if (e && e.code === 'nokey') return 'Falta tu clave de Anthropic. Ponela en Ajustes, o usá el servidor de Netlify.';
     const st = e && e.status;
-    if (st === 401) return settings.conn === 'proxy' ? 'El servidor rechazó el token del HUD. Revisá el token en Ajustes.' : 'La clave de Anthropic no es válida. Revisala en Ajustes.';
+    if (st === 401) return settings.conn === 'proxy' ? 'El servidor rechazó el token. Revisá el token en Ajustes.' : 'La clave de Anthropic no es válida. Revisala en Ajustes.';
     if (st === 404 || st === 405) return 'No encuentro el servidor del asistente. Si subiste la página con Netlify Drop, poné tu clave en Ajustes; o subila con Git para usar la función.';
     if (st === 429) return 'Hay demasiados pedidos seguidos. Esperá unos segundos.';
     if (st === 529 || st === 503) return 'El servicio está saturado. Probá de nuevo en un momento.';

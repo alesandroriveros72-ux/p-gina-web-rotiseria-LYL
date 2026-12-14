@@ -1,22 +1,33 @@
-# Nexo · HUD holográfico
+# Segundo Cerebro
 
-Holograma de partículas + escritorio con paneles que se controlan con las manos + asistente de voz (Claude) que maneja todo el HUD.
+Partículas 3D (red, cerebro, galaxias, cuadrado y planeta Tierra) con el cuadrado editable en el medio, gestos con la cámara y, ahora, un asistente de voz (Claude) con apartados flotantes.
 
 ## Qué tiene
 
-- **Holograma**: red de nodos, cerebro, galaxias, cuadrado editable y planeta Tierra. Se mueve con el dedo, el mouse o la mano.
-- **Paneles**: reloj (temporizador, alarma, cronómetro), sistema, clima, noticias, notas, música, visión (memoria de la cámara), conversación, avisos, ajustes y holograma.
-- **Manos (botón de la cámara)**:
-  - pellizcar = tocar, arrastrar paneles o girar el holograma;
-  - puño sobre un panel = cerrarlo;
-  - mano abierta quieta = menú radial;
-  - dos manos = zoom;
-  - ✌️ = cambiar de forma.
-- **Escritorio holográfico**: la cámara de fondo, con un visor que sigue tu cara.
-- **Asistente**: hablale o escribile. Los comandos simples ("abrí el clima", "temporizador de 5 minutos", "llevame a Tokio") son instantáneos. Lo demás lo responde Claude en streaming y en voz, frase por frase. Claude puede abrir y cerrar paneles, poner temporizadores y recordatorios, mostrar lugares y distancias, mirar por la cámara, buscar objetos en la memoria visual, diseñar en 3D y mandarte notificaciones.
-- **Avisos**: notificaciones dentro del HUD y del sistema. Cubren temporizadores, alarmas, recordatorios, lluvia próxima, batería baja y pérdida de conexión.
-- **Tierra**: hora local, clima, viento y humedad de cualquier lugar, y distancia con tiempo de vuelo.
-- **Taller 3D**: piezas básicas en milímetros que se exportan a STL, OBJ o GLB para descargar. No se manda nada a ninguna impresora.
+- **Arriba**, como siempre:
+  - 📷 activa la cámara;
+  - **Editar / Fijo / Oculto** cambia el cuadrado;
+  - ↺ reinicia el cuadrado;
+  - **?** abre la ayuda.
+- **Abajo**: Red · Cerebro · Galaxias · Cuadrado · Tierra.
+- **Botones de la derecha**:
+  - ✨ **Asistente**: hablale o escribile.
+    - Los pedidos simples se hacen al instante, sin esperar a la IA: "abrí el clima", "temporizador de 5 minutos", "llevame a Tokio", "poné el cerebro".
+    - Lo demás lo responde Claude, en voz y frase por frase.
+    - Claude puede abrir y cerrar apartados, cambiar la forma, poner temporizadores y recordatorios, mostrar lugares y distancias, mirar por la cámara, buscar cosas en la memoria visual, diseñar en 3D y mandarte avisos.
+  - ▦ **Apartados**: Asistente, Reloj y alarmas, Avisos, Clima, Noticias, Notas, Música, Memoria visual, Sistema, Holograma, Planeta Tierra, Taller 3D, Escritorio con cámara, Dormir, Ajustes y Cerrar todo.
+    - Los paneles se mueven desde su barra.
+    - Se cierran con la ✕, tirándolos fuera de la pantalla o con el puño.
+  - 🔔 **Avisos**: temporizadores, alarmas, recordatorios, lluvia cercana, batería baja y pérdida de conexión. Llegan dentro de la app y como notificación del sistema.
+- **Gestos con la cámara**:
+  - pellizcar sirve para girar, tocar botones o mover paneles;
+  - el puño atrae las partículas, y sobre un panel lo cierra;
+  - la mano abierta empuja, y quieta un segundo abre el menú;
+  - ✌️ cambia de forma;
+  - con dos manos hacés zoom.
+- **Tierra**: hora, clima, viento y humedad de cualquier lugar, y la distancia entre dos ciudades con el tiempo de vuelo.
+- **Taller 3D**: piezas en milímetros que se descargan como STL, OBJ o GLB. No manda nada a ninguna impresora.
+- **Clic derecho** sobre las partículas: menú rápido. **Tecla /**: escribir al asistente.
 
 ## Subirlo a Netlify (recomendado: desde GitHub)
 
@@ -25,7 +36,7 @@ Holograma de partículas + escritorio con paneles que se controlan con las manos
 3. En **Site configuration → Environment variables** agregá:
    - `ANTHROPIC_API_KEY`: tu clave de la consola de Anthropic.
    - `PROXY_TOKEN`: una contraseña larga que inventes, por ejemplo de 30 caracteres.
-4. Deploy. Abrí el sitio, entrá en **Ajustes → Token del HUD** y pegá el mismo `PROXY_TOKEN`.
+4. Deploy. Abrí el sitio, entrá en **▦ → Ajustes → Token del sitio** y pegá el mismo `PROXY_TOKEN`.
 
 La clave queda en el servidor de Netlify, nunca en la página. Sin el token nadie puede usar tu asistente.
 
@@ -39,4 +50,4 @@ Arrastrá la carpeta `segundo-cerebro` a app.netlify.com/drop. Así no se instal
 - Las notificaciones llegan mientras la página o la app instalada esté abierta, aunque sea en segundo plano. Con todo cerrado no llegan, porque no hay servidor de push. Los temporizadores que vencieron con la página cerrada avisan al volver a abrirla.
 - El navegador no deja ver el uso de CPU. El panel Sistema muestra batería, FPS, memoria, red y almacenamiento.
 - El reconocimiento de voz funciona mejor en Chrome (Android o computadora). En iPhone conviene Safari actualizado.
-- La memoria visual guarda fotos solo en tu dispositivo (IndexedDB). Las que el asistente necesita para responder se le envían a Claude en ese momento.
+- La memoria visual guarda fotos solo en tu dispositivo. Las que el asistente necesita para responder se le envían a Claude en ese momento.

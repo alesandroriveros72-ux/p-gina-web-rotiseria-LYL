@@ -70,7 +70,7 @@ export function createVoice() {
     try { rec.start(); listening = true; micBtn.classList.add('on'); bus.emit('listening', true); } catch (e) { console.warn(e); }
   }
 
-  // escucha continua: solo actúa cuando empezás con el nombre del asistente ("Nexo, ...")
+  // escucha continua: solo actúa cuando empezás con el nombre del asistente ("Cerebro, ...")
   function startWake() {
     if (!SR || !settings.wake || mode === 'once' || listening) return;
     mode = 'wake';
@@ -78,7 +78,7 @@ export function createVoice() {
     rec.onresult = e => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const res = e.results[i]; if (!res.isFinal) continue;
-        const raw = res[0].transcript.trim(), s = strip(raw), name = strip(settings.aiName || 'nexo');
+        const raw = res[0].transcript.trim(), s = strip(raw), name = strip(settings.aiName || 'cerebro');
         const at = s.indexOf(name);
         if (at === -1) continue;
         const cmd = raw.split(/\s+/).slice(s.slice(0, at + name.length).split(/\s+/).length).join(' ').replace(/^[,.\s]+/, '');
